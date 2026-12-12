@@ -84,7 +84,7 @@ def test_storage_selftest_passes(capsys, repo):
 
 
 @pytest.mark.parametrize("command,stage", [
-    ("data", 2), ("pilot", 3), ("training", 4), ("tune", 5), ("core", 6),
+("pilot", 3), ("training", 4), ("tune", 5), ("core", 6),
     ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
     ("analysis", 9),
 ])

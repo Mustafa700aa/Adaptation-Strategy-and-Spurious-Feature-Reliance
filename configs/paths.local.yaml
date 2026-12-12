@@ -1,10 +1,12 @@
 # Local CPU development paths (validation only; no GPU training locally).
+# Execution-path change (approved): raw dataset cache and working directory
+# live OUTSIDE OneDrive. Path configuration only, not a locked protocol value.
 schema_version: "1.0"
 profile: local
 
-work_root: ./_local_work
+work_root: C:/Users/ZBook G3/.wb_adapt/_work
 artifact_root: ./artifacts_local
-dataset_cache: ./data
+dataset_cache: C:/Users/ZBook G3/.wb_adapt/data
 ledger_path: ./runs/execution_ledger.json
 
 artifact_subdirs:

@@ -75,6 +75,7 @@ wb-adapt config validate
 wb-adapt config materialize
 wb-adapt status
 wb-adapt storage self-test
+wb-adapt data verify / create-validation-split / create-subsets / verify-subsets
 ```
 
 Stage-specific commands (`data`, `pilot`, `tune`, `core`, `diagnostics`,
@@ -116,8 +117,8 @@ marker. Drive FUSE atomicity is never assumed.
 
 | Stage | Contents | Status |
 |-------|----------|--------|
-| 1 | Foundation: repo, config system, ledger, storage, sealed test, CLI | In progress |
-| 2 | Dataset integrity, validation split, nested subsets | Not started |
+| 1 | Foundation: repo, config system, ledger, storage, sealed test, CLI | Complete (5d9e11c) |
+| 2 | Dataset integrity, validation split, nested subsets | Complete |
 | 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Not started |
 | 4 | Training engine, checkpoints, resume validation | Not started |
 | 5 | Learning-rate tuning and freeze | Not started |

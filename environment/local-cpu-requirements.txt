@@ -13,3 +13,8 @@ iniconfig==2.3.1
 packaging==26.4
 colorama==0.4.6
 Pygments==2.21.0
+
+# Stage 2 additions (approved; numpy required by Phase 3 PCG64 algorithm)
+numpy==2.5.5
+pyarrow==26.0.1
+pillow==13.0.0
