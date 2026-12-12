@@ -16,14 +16,14 @@ dist/
 .pytest_cache/
 .coverage
 htmlcov/
-.venv/
-venv/
-env/
+/.venv/
+/venv/
+/env/
 
 # ---- Datasets and caches (never commit images or HF caches) ----
-data/
-datasets/
-hf_cache/
+/data/
+/datasets/
+/hf_cache/
 *.parquet
 *.arrow
 *.h5
@@ -35,15 +35,15 @@ runs/*
 !runs/README.md
 predictions/*
 !predictions/README.md
-checkpoints/
-features/
-logs/
+/checkpoints/
+/features/
+/logs/
 *.ckpt
 *.pt
 *.pth
 *.safetensors
-_local_work/
-artifacts_local/
+/_local_work/
+/artifacts_local/
 
 # ---- Analysis outputs (generated from saved results) ----
 analysis/tables/
@@ -58,7 +58,7 @@ analysis/markdown/
 release/artifact_checksums.json
 
 # ---- Secrets and credentials (never commit) ----
-secrets/
+/secrets/
 *_credentials*
 *.json.key
 *.token

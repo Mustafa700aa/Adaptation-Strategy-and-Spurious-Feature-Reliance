@@ -119,7 +119,7 @@ marker. Drive FUSE atomicity is never assumed.
 |-------|----------|--------|
 | 1 | Foundation: repo, config system, ledger, storage, sealed test, CLI | Complete (5d9e11c) |
 | 2 | Dataset integrity, validation split, nested subsets | Complete |
-| 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Not started |
+| 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Phase A complete; Colab pilot pending approval |
 | 4 | Training engine, checkpoints, resume validation | Not started |
 | 5 | Learning-rate tuning and freeze | Not started |
 | 6 | Core grid (80 runs + 20 LP fits) | Not started |

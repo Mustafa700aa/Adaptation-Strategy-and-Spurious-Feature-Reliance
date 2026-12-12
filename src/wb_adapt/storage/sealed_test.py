@@ -81,8 +81,14 @@ class PreFreezeDataAccess:
 
     ALLOWED = frozenset({Split.TRAIN, Split.VALIDATION})
 
-    def __init__(self, audit: AccessAudit):
+    def __init__(self, audit: AccessAudit, loader=None):
         self.audit = audit
+        self._loader = loader
+
+    def attach_loader(self, loader) -> None:
+        # Stage 3: attach a loader for ALLOWED splits only; the test-split
+        # guard above still runs before any loader call.
+        self._loader = loader
 
     def load_split(self, split: Split | str, *, purpose: str) -> Any:
         split = Split(split)
@@ -96,8 +102,9 @@ class PreFreezeDataAccess:
             )
         if split not in self.ALLOWED:
             raise ValueError(f"unknown split: {split!r}")
-        # Actual dataset loading is implemented in Stage 2.
-        raise NotImplementedError("dataset loading is implemented in Stage 2")
+        if self._loader is None:
+            raise NotImplementedError("no data loader attached")
+        return self._loader(split)
 
     def integrity_sha256(self, split: Split | str, parquet_path: str | Path) -> str:
         """Integrity-only SHA-256 streaming; never parses or decodes content."""
