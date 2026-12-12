@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "description": "Expected dataset identity and counts for integrity verification (Phase 3 Section 2). Actual loaded data must match these values exactly.",
+  "dataset": {
+    "repository": "grodino/waterbirds",
+    "revision": "e9856c710d0da2e4029d116cdd9d5fce7cc2bc80",
+    "provenance": "Pinned third-party Hugging Face parquet conversion; not byte-verified against the original Stanford archive."
+  },
+  "parquet_sha256": {
+    "train-00000-of-00001.parquet": "575b462a17ae00e6a03b4f1833e3a5952e28492e278d3246186586c27a46367a",
+    "validation-00000-of-00001.parquet": "9ab73e8625fb5856e132ecbbe509f20829e5d59a9bd087b6cda86f5c478350fb",
+    "test-00000-of-00001.parquet": "fdb8696ce4db78c0ad48dd0120aaae40ce4330416d37fc41c9ea57faadc007f7"
+  },
+  "groups": {
+    "label_convention": "y=0 landbird, y=1 waterbird; a=0 land background, a=1 water background; group id is (y,a)",
+    "train": { "0,0": 3498, "0,1": 184, "1,0": 56, "1,1": 1057, "total": 4795 },
+    "validation": { "0,0": 467, "0,1": 466, "1,0": 133, "1,1": 133, "total": 1199 },
+    "test": { "0,0": 2255, "0,1": 2255, "1,0": 642, "1,1": 642, "total": 5794 }
+  },
+  "validation_partition": {
+    "seed": 20261211,
+    "selection_half": { "0,0": 234, "0,1": 233, "1,0": 67, "1,1": 67, "total": 601 },
+    "dfr_half": { "0,0": 233, "0,1": 233, "1,0": 66, "1,1": 66, "total": 598 }
+  },
+  "minority_group_levels": {
+    "100": { "0,1": 184, "1,0": 56 },
+    "25": { "0,1": 46, "1,0": 14 },
+    "10": { "0,1": 18, "1,0": 6 },
+    "5": { "0,1": 9, "1,0": 3 }
+  },
+  "majority_group_counts": { "0,0": 3498, "1,1": 1057 },
+  "preprocessing": {
+    "resize_shortest_edge": 224,
+    "center_crop": [224, 224],
+    "normalization": "pinned CLIP processor mean/std",
+    "augmentation": "none",
+    "deterministic": true
+  },
+  "policy": {
+    "pre_freeze_test_access": "integrity-only SHA-256 streaming; never parse, decode, embed, or predict on test data before protocol freeze",
+    "redistribution": "Do not redistribute raw image files"
+  }
+}

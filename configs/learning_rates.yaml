@@ -1,0 +1,34 @@
+# Approved learning-rate candidates and selection protocol (Phase 3 Section 5.2-5.3).
+schema_version: "1.0"
+
+tuning:
+  condition: level_100_only
+  tuning_seeds: [4701, 4702]
+  epochs: 20
+  evaluation: every_epoch_on_selection_half_601
+  best_epoch_score: "(TDWA + WGA) / 2"
+  candidate_score: mean_of_seed_specific_best_epoch_scores
+  tie_break: smaller_learning_rate
+  freeze: one_rate_per_arm_reused_at_all_levels_replicates_and_rules
+  retune_at_reduced_levels: false
+  test_data_in_tuning: never
+
+candidates:
+  lp:
+    head: [3.0e-4, 1.0e-3, 3.0e-3, 1.0e-2]
+    implementation: cached_frozen_features
+  lora_4:
+    adapter: [5.0e-5, 1.0e-4]
+    head: 1.0e-3
+    tuned_independently_per_rank: true
+  lora_16:
+    adapter: [5.0e-5, 1.0e-4]
+    head: 1.0e-3
+    tuned_independently_per_rank: true
+  lora_64:
+    adapter: [5.0e-5, 1.0e-4]
+    head: 1.0e-3
+    tuned_independently_per_rank: true
+  full_ft:
+    encoder: [5.0e-6, 1.0e-5]
+    head: 1.0e-3

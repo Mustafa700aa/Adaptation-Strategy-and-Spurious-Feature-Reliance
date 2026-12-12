@@ -1,0 +1,71 @@
+# ---- Planning artifacts (pre-repository, not research code) ----
+_extracted_*.txt
+extract_docx.ps1
+_toolcheck.txt
+_toolcheck*.txt
+/_*.txt
+/_*.ps1
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# ---- Datasets and caches (never commit images or HF caches) ----
+data/
+datasets/
+hf_cache/
+*.parquet
+*.arrow
+*.h5
+*.npy
+*.npz
+
+# ---- Experiment artifacts (generated; persisted to Drive, not git) ----
+runs/*
+!runs/README.md
+predictions/*
+!predictions/README.md
+checkpoints/
+features/
+logs/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+_local_work/
+artifacts_local/
+
+# ---- Analysis outputs (generated from saved results) ----
+analysis/tables/
+analysis/figures/
+analysis/reports/
+analysis/csv/
+analysis/json/
+analysis/latex/
+analysis/markdown/
+
+# ---- Release generated records (freeze records are committed deliberately) ----
+release/artifact_checksums.json
+
+# ---- Secrets and credentials (never commit) ----
+secrets/
+*_credentials*
+*.json.key
+*.token
+.env
+
+# ---- OS / editor noise ----
+Thumbs.db
+.DS_Store
+desktop.ini
+~$*

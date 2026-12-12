@@ -1,0 +1,15 @@
+# Local CPU validation environment (pinned).
+# PyTorch/CLIP are deliberately NOT installed locally: no local CLIP fine-tuning.
+PyYAML==6.0.4
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+attrs==26.1.0
+referencing==0.37.0
+rpds-py==2026.9.1
+typing-extensions==4.16.0
+pytest==9.2.0
+pluggy==1.7.0
+iniconfig==2.3.1
+packaging==26.4
+colorama==0.4.6
+Pygments==2.21.0

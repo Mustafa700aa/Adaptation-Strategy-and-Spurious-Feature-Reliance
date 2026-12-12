@@ -1,0 +1,9 @@
+# Arm: Full Fine-Tuning (vision_model + visual_projection + binary head).
+schema_version: "1.0"
+arm_id: full_ft
+trainable_components: [vision_model, visual_projection, binary_linear_head]
+frozen_components: [text_tower]
+implementation: end_to_end_image_encoder_fine_tuning
+run_type: encoder_training
+lora: null
+gradient_checkpointing: if_required_recorded

@@ -1,0 +1,26 @@
+# Colab / Google Drive execution paths.
+schema_version: "1.0"
+profile: colab
+
+# Active training uses Colab local (ephemeral) storage.
+work_root: /content/wb_adapt_work
+# Persistent artifacts live on Google Drive via verified staging/commit markers.
+artifact_root: /content/drive/MyDrive/adaptation_study
+dataset_cache: /content/drive/MyDrive/adaptation_study/data
+ledger_path: /content/drive/MyDrive/adaptation_study/runs/execution_ledger.json
+
+artifact_subdirs:
+  data: data
+  features: features
+  checkpoints: checkpoints
+  runs: runs
+  predictions: predictions
+  diagnostics: diagnostics
+  logs: logs
+  analysis: analysis
+  release: release
+
+storage_policy:
+  active_training_on_local_disk: true
+  persistence: verified_staging_commit_markers
+  fuse_atomicity_assumed: false

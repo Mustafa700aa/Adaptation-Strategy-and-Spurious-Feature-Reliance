@@ -1,0 +1,52 @@
+# Pre-specified hypotheses, contrasts, and multiplicity-adjusted confidence
+# levels (Phase 3 Section 9). Frozen before test-set unsealing.
+schema_version: "1.0"
+
+minimum_effect_delta_pp: 5.0
+primary_selection_rule: B
+
+families:
+  H1a: { contrasts: 1, confidence_level: 0.9500 }
+  H1b: { contrasts: 5, confidence_level: 0.9900 }
+  H2: { contrasts: 2, confidence_level: 0.9750 }
+  H3: { contrasts: 3, confidence_level: 0.9833 }
+  H4: { contrasts: 6, confidence_level: 0.9917 }
+
+H1a:
+  level_pct: 5
+  contrast: "DFR_WGA(lora_16) - DFR_WGA(full_ft)"
+  direction: positive_favors_hypothesis
+
+H1b:
+  level_pct: 5
+  contrast: "RecoveryGap(arm) = DFR_WGA(arm) - WGA(arm), reported separately for each of the five arms"
+  interpretation: per_arm_intervals_no_all_or_none_rule
+
+H2a:
+  level_pct: 5
+  contrast: "|WGA(lora_4) - WGA(full_ft)| - |WGA(lora_64) - WGA(full_ft)|"
+  inconclusive_if: rank4_baseline_distance_below_5pp
+
+H2b:
+  level_pct: 5
+  contrast: "|DFR_WGA(lora_4) - DFR_WGA(full_ft)| - |DFR_WGA(lora_64) - DFR_WGA(full_ft)|"
+  inconclusive_if: rank4_baseline_distance_below_5pp
+
+H3:
+  primary_endpoints: [100, 5]
+  intervening_levels: [25, 10]
+  contrast: "|gap at 5%| - |gap at 100%|"
+  pairs: [lp_vs_full_ft, lora_16_vs_full_ft, lp_vs_lora_16]
+
+H4:
+  status: secondary_descriptive
+  levels: [100, 5]
+  pairs: [lp_vs_full_ft, lora_16_vs_full_ft, lp_vs_lora_16]
+  contrast: "pairwise WGA gaps under Rule A versus Rule B"
+  reporting: all_six_pair_by_level_estimates_no_pass_fail_label
+
+decision_rules:
+  interval_wholly_above_plus_5pp: consistent_with_exceeding_benchmark_not_confirmation
+  interval_wholly_below_plus_5pp: benchmark_not_supported_not_proof_of_zero
+  interval_overlaps_plus_5pp: unresolved_relative_to_benchmark
+  reporting: signed_and_absolute_contrasts_both

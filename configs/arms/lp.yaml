@@ -1,0 +1,8 @@
+# Arm: Linear Probe (frozen encoder + binary linear head on cached features).
+schema_version: "1.0"
+arm_id: lp
+trainable_components: [binary_linear_head]
+frozen_components: [image_encoder, visual_projection]
+implementation: cached_normalized_512d_embeddings_linear_classifier
+run_type: lp_fit
+lora: null

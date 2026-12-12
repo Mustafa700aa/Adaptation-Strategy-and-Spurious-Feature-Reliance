@@ -1,0 +1,108 @@
+"""Integration tests for the wb-adapt CLI (in-process)."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from wb_adapt.cli import main
+
+
+@pytest.fixture(scope="module")
+def repo(repo_root):
+    return str(repo_root)
+
+
+def test_env_verify_exits_zero(capsys, repo):
+    assert main(["--repo-root", repo, "env", "verify",
+                 "--profile", "local"]) == 0
+    out = capsys.readouterr().out
+    report = json.loads(out)
+    assert report["config_valid"] is True
+    assert report["python_ok"] is True
+
+
+def test_config_validate_exits_zero(capsys, repo):
+    assert main(["--repo-root", repo, "config", "validate",
+                 "--profile", "local"]) == 0
+    assert "config valid" in capsys.readouterr().out
+
+
+def test_config_materialize_creates_ledger(capsys, repo, repo_root):
+    ledger = repo_root / "runs" / "execution_ledger.json"
+    if ledger.is_file():
+        ledger.unlink()
+        bak = ledger.with_suffix(".json.bak")
+        if bak.is_file():
+            bak.unlink()
+    assert main(["--repo-root", repo, "config", "materialize",
+                 "--profile", "local"]) == 0
+    out = capsys.readouterr().out
+    counts = json.loads(out[out.index("{"):])
+    assert counts["total_encoder_runs"] == 136
+    assert counts["total_lp_fits"] == 38
+
+
+def test_config_materialize_is_idempotent(capsys, repo):
+    assert main(["--repo-root", repo, "config", "materialize",
+                 "--profile", "local"]) == 0
+    assert "already materialized" in capsys.readouterr().out
+
+
+def test_status_reports_planned_not_completed(capsys, repo):
+    assert main(["--repo-root", repo, "status", "--profile", "local"]) == 0
+    out = capsys.readouterr().out
+    report = json.loads(out)
+    assert report["counts"]["total"] == 174
+    assert report["counts"]["completed_verified"] == 0
+    assert report["accounting"]["total_encoder_runs"] == 136
+    assert report["accounting"]["total_lp_fits"] == 38
+
+
+def test_status_without_ledger_fails(capsys, tmp_path, repo):
+    # A repo root with configs but no materialized ledger: point at a
+    # temp dir whose ledger path does not exist yet.
+    import shutil
+    temp_repo = tmp_path / "repo"
+    shutil.copytree(repo, temp_repo,
+                    ignore=shutil.ignore_patterns("runs", "_local_work"))
+    ledger = temp_repo / "runs" / "execution_ledger.json"
+    if ledger.is_file():
+        ledger.unlink()
+    rc = main(["--repo-root", str(temp_repo), "status", "--profile", "local"])
+    assert rc == 1
+
+
+def test_storage_selftest_passes(capsys, repo):
+    assert main(["--repo-root", repo, "storage", "self-test"]) == 0
+    out = capsys.readouterr().out
+    report = json.loads(out)
+    assert report["pass"] is True
+    assert report["storage_selftest"]["commit_roundtrip"] is True
+    assert report["storage_selftest"]["test_access_denied"] is True
+
+
+@pytest.mark.parametrize("command,stage", [
+    ("data", 2), ("pilot", 3), ("training", 4), ("tune", 5), ("core", 6),
+    ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
+    ("analysis", 9),
+])
+def test_stage_commands_refuse_until_their_stage(capsys, repo, command, stage):
+    rc = main(["--repo-root", repo, command])
+    assert rc == 2
+    assert f"Stage {stage}" in capsys.readouterr().err
+
+
+def test_invalid_config_reports_error(capsys, tmp_path, repo):
+    import shutil
+    temp_repo = tmp_path / "repo"
+    shutil.copytree(repo, temp_repo)
+    protocol = temp_repo / "configs" / "protocol.yaml"
+    text = protocol.read_text(encoding="utf-8")
+    protocol.write_text(text.replace("replicates: 5", "replicates: 3"),
+                        encoding="utf-8")
+    rc = main(["--repo-root", str(temp_repo), "config", "validate",
+               "--profile", "local"])
+    assert rc == 1
+    assert "CONFIG INVALID" in capsys.readouterr().err

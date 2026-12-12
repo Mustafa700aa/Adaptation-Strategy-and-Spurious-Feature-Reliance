@@ -1,0 +1,39 @@
+# Locked training configuration (Phase 3 Section 5).
+schema_version: "1.0"
+
+loss: unweighted_cross_entropy
+sensitivity_loss: class_weighted_cross_entropy
+optimizer: AdamW
+weight_decay: 0.01
+weight_decay_exclusions: [bias, normalization]
+epochs: 20
+early_stopping: false
+physical_batch_size: 16
+gradient_accumulation: 2
+effective_batch_size: 32
+final_window_normalization: actual_example_count
+scheduler:
+  warmup_fraction: 0.10
+  warmup: linear
+  decay: cosine
+gradient_clip_global_norm: 1.0
+precision: fp16_mixed
+augmentation: none
+batch_ordering: replicate_training_seed_shuffle
+
+checkpoint_policy:
+  retain: [best_rule_a, best_rule_b, rolling_resume]
+  dedup_when_same_epoch: true
+  per_epoch_validation_metrics: true
+
+resume_policy:
+  resume_point: epoch_boundary
+  resume_contents:
+    - model_weights
+    - optimizer_state
+    - scheduler_state
+    - grad_scaler_state
+    - completed_epoch
+    - python_numpy_torch_rng_states
+    - data_loader_generator_state
+  interrupt_incomplete_epoch: discarded_and_repeated

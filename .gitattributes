@@ -1,0 +1,19 @@
+# Normalize text files; the Colab runtime is Linux, local dev is Windows.
+* text=auto
+
+# Notebooks and configs as LF text
+*.ipynb text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.txt text eol=lf
+*.ps1 text eol=crlf
+
+# Binary files: never diff/merge
+*.docx binary
+*.parquet binary
+*.bin binary
+*.pt binary
+*.safetensors binary

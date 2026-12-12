@@ -1,0 +1,69 @@
+# Locked scientific protocol constants (Phase 1-3, v1.1, 11 December 2026).
+# These values are validated against src/wb_adapt/constants.py at load time.
+# Any change requires explicit approval and a dated protocol note.
+
+schema_version: "1.0"
+title: >-
+  Adaptation Under Minority-Group Reduction: A Controlled Study of
+  Representation Recoverability and Classifier Robustness in CLIP ViT-B/16
+
+arms: [lp, lora_4, lora_16, lora_64, full_ft]
+trainable_arms: [lora_4, lora_16, lora_64, full_ft]
+
+scarcity_levels_pct: [100, 25, 10, 5]
+core_scarcity_levels_pct: [100, 25, 10, 5]
+sensitivity_scarcity_levels_pct: [100, 5]
+
+replicates: 5
+subset_seeds: [1701, 1702, 1703, 1704, 1705]
+training_seeds: [2701, 2702, 2703, 2704, 2705]
+tuning_seeds: [4701, 4702]
+validation_split_seed: 20261211
+dfr_cv_seed: 5701
+dfr_fit_seeds: [3701, 3702, 3703, 3704, 3705, 3706, 3707, 3708, 3709, 3710]
+
+primary_training_objective: unweighted_cross_entropy
+sensitivity_training_objective: class_weighted_cross_entropy
+class_weight_formula: "w_c = N / (2 * N_c)"
+
+# Nested minority-group reduction; majority counts fixed at every level.
+minority_group_levels:
+  "100": { landbird_on_water: 184, waterbird_on_land: 56 }
+  "25": { landbird_on_water: 46, waterbird_on_land: 14 }
+  "10": { landbird_on_water: 18, waterbird_on_land: 6 }
+  "5": { landbird_on_water: 9, waterbird_on_land: 3 }
+majority_group_counts:
+  landbird_on_land: 3498
+  waterbird_on_water: 1057
+
+# TDWA / Waterbirds adjusted average accuracy: fixed original-training weights.
+tdwa_weights:
+  landbird_on_land: 0.72950991
+  landbird_on_water: 0.03837331
+  waterbird_on_land: 0.01167883
+  waterbird_on_water: 0.22043796
+
+checkpoint_selection_rules: [A, B]
+primary_selection_rule: B
+minimum_effect_delta_pp: 5.0
+bootstrap_resamples: 10000
+
+dfr:
+  cv_folds: 5
+  final_fits: 10
+  balanced_per_group: 66
+  penalty: l1
+  solver: liblinear
+  max_iter: 2000
+  tol: 1.0e-4
+  c_candidates: [1.0, 0.7, 0.3, 0.1, 0.07, 0.03, 0.01]
+
+workload_accounting:
+  core_encoder_runs: 80
+  core_lp_fits: 20
+  sensitivity_encoder_runs: 40
+  sensitivity_lp_fits: 10
+  tuning_encoder_runs: 16
+  tuning_lp_fits: 8
+  total_encoder_runs: 136
+  total_lp_fits: 38

@@ -1,0 +1,89 @@
+"""wb-adapt command-line interface (argparse assembly and dispatch).
+
+Stage 1 commands: env verify, config validate, config materialize,
+status, storage self-test. Stage-specific commands are registered but
+refuse to run until their implementation stage, keeping the interface
+stable from the start.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import STAGE
+from .cli_commands import (cmd_config_materialize, cmd_config_validate,
+                           cmd_env_verify, cmd_status)
+from .cli_selftest import cmd_storage_selftest
+from .config import ConfigError
+
+STAGE_OF_COMMAND = {
+    "data": 2, "pilot": 3, "training": 4, "tune": 5, "core": 6,
+    "diagnostics": 7, "sensitivity": 8, "release": 9, "test": 9,
+    "analysis": 9,
+}
+
+
+def _cmd_not_implemented(args) -> int:
+    stage = STAGE_OF_COMMAND[args.command]
+    print(f"'wb-adapt {args.command}' is implemented in Stage {stage} "
+          f"(current stage: {STAGE}). Refusing to run.", file=sys.stderr)
+    return 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="wb-adapt",
+        description="Reproducible implementation: Adaptation Under "
+                    "Minority-Group Reduction (CLIP ViT-B/16, Waterbirds)")
+    parser.add_argument("--repo-root", default=".", help="repository root")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("env", help="environment verification")
+    esub = p.add_subparsers(dest="env_command", required=True)
+    pv = esub.add_parser("verify")
+    pv.add_argument("--profile", choices=["local", "colab"], default="local")
+    pv.set_defaults(func=cmd_env_verify)
+
+    p = sub.add_parser("config", help="configuration commands")
+    csub = p.add_subparsers(dest="config_command", required=True)
+    pv = csub.add_parser("validate")
+    pv.add_argument("--profile", choices=["local", "colab"], default="local")
+    pv.set_defaults(func=cmd_config_validate)
+    pm = csub.add_parser("materialize")
+    pm.add_argument("--profile", choices=["local", "colab"], default="local")
+    pm.set_defaults(func=cmd_config_materialize)
+
+    p = sub.add_parser("status", help="ledger status summary")
+    p.add_argument("--profile", choices=["local", "colab"], default="local")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("storage", help="storage safety checks")
+    ssub = p.add_subparsers(dest="storage_command", required=True)
+    ps = ssub.add_parser("self-test")
+    ps.set_defaults(func=cmd_storage_selftest)
+
+    for name, help_text in [
+        ("data", "dataset integrity and splits (Stage 2)"),
+        ("pilot", "frozen-CLIP pilot (Stage 3)"),
+        ("training", "training engine checks (Stage 4)"),
+        ("tune", "learning-rate tuning (Stage 5)"),
+        ("core", "core experimental grid (Stage 6)"),
+        ("diagnostics", "DFR/s-DFR diagnostics (Stage 7)"),
+        ("sensitivity", "class-weighted sensitivity (Stage 8)"),
+        ("release", "protocol freeze (Stage 9)"),
+        ("test", "sealed test evaluation (Stage 9)"),
+        ("analysis", "statistics and reporting (Stage 9)"),
+    ]:
+        p = sub.add_parser(name, help=help_text)
+        p.set_defaults(func=_cmd_not_implemented)
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.func(args))
+    except ConfigError as exc:
+        print(f"CONFIG ERROR: {exc}", file=sys.stderr)
+        return 1

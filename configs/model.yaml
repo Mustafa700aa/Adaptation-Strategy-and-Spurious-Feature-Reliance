@@ -1,0 +1,30 @@
+# Pinned backbone and classifier (Phase 3 Section 4).
+schema_version: "1.0"
+
+model_id: openai/clip-vit-base-patch16
+revision: 2182e92bc6c938baab784752302f13a1832b5c70
+
+vision_encoder: clip_vit_b_16
+num_vision_blocks: 12
+feature_dim: 512
+embedding: l2_normalized_image_embeddings
+text_tower: frozen_unused
+
+classifier:
+  type: linear
+  in_features: 512
+  num_classes: 2
+  shared_initialization_within_replicate: true
+
+lora:
+  target_modules: [q_proj, k_proj]
+  target_scope: all_12_vision_attention_blocks
+  alpha_rule: equal_to_rank
+  dropout: 0.05
+  use_rslora: false
+  init: peft_default_a_random_b_zero
+
+parameter_policy:
+  lp: head_only_encoder_and_projection_frozen
+  lora: adapters_plus_head_original_weights_frozen
+  full_ft: vision_model_visual_projection_plus_head_text_tower_frozen

@@ -1,0 +1,15 @@
+# Arm: standard LoRA rank 16 (q_proj/k_proj, all 12 vision-attention blocks).
+schema_version: "1.0"
+arm_id: lora_16
+trainable_components: [lora_adapters, binary_linear_head]
+frozen_components: [original_clip_image_weights, visual_projection]
+implementation: peft_standard_lora
+run_type: encoder_training
+lora:
+  rank: 16
+  alpha: 16
+  dropout: 0.05
+  use_rslora: false
+  target_modules: [q_proj, k_proj]
+  target_scope: all_12_vision_attention_blocks
+  init: peft_default_a_random_b_zero

@@ -1,0 +1,19 @@
+# Colab GPU environment (TEMPLATE - exact pins recorded by the runtime probe).
+#
+# Policy:
+# - torch, CUDA, and the GPU driver come from the Colab runtime image; they are
+#   recorded (not replaced) by `wb-adapt env verify --profile colab`, which
+#   writes environment/colab-runtime.json with exact versions.
+# - The lines below are package REQUIREMENTS; the probe pins them to the
+#   versions actually installed before any official run.
+#
+# --- probe: record exact version from runtime ---
+transformers        # pinned by probe
+peft                # pinned by probe
+datasets            # pinned by probe
+scikit-learn        # pinned by probe
+# --- pinned from the start ---
+PyYAML==6.0.4
+jsonschema==4.26.0
+# torch: preinstalled on Colab; record version, do not reinstall
+# scipy/numpy: preinstalled on Colab; record version, do not reinstall

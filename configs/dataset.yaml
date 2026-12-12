@@ -1,0 +1,49 @@
+# Pinned dataset identity (Phase 3 Section 2).
+schema_version: "1.0"
+
+repository: grodino/waterbirds
+revision: e9856c710d0da2e4029d116cdd9d5fce7cc2bc80
+
+parquet_sha256:
+  train: 575b462a17ae00e6a03b4f1833e3a5952e28492e278d3246186586c27a46367a
+  validation: 9ab73e8625fb5856e132ecbbe509f20829e5d59a9bd087b6cda86f5c478350fb
+  test: fdb8696ce4db78c0ad48dd0120aaae40ce4330416d37fc41c9ea57faadc007f7
+
+split_totals:
+  train: 4795
+  validation: 1199
+  test: 5794
+
+group_counts:
+  train: { "0,0": 3498, "0,1": 184, "1,0": 56, "1,1": 1057 }
+  validation: { "0,0": 467, "0,1": 466, "1,0": 133, "1,1": 133 }
+  test: { "0,0": 2255, "0,1": 2255, "1,0": 642, "1,1": 642 }
+
+# One-time stratified validation partition (seed 20261211).
+validation_partition:
+  seed: 20261211
+  selection_half:
+    "0,0": 234
+    "0,1": 233
+    "1,0": 67
+    "1,1": 67
+    total: 601
+  dfr_half:
+    "0,0": 233
+    "0,1": 233
+    "1,0": 66
+    "1,1": 66
+    total: 598
+
+preprocessing:
+  resize_shortest_edge: 224
+  center_crop: [224, 224]
+  normalization: pinned_clip_processor_mean_std
+  augmentation: none
+  deterministic: true
+
+provenance: >-
+  Pinned third-party Hugging Face parquet conversion. Matching group counts
+  establish split-count parity with the standard Waterbirds benchmark; they do
+  not establish byte identity with the original Stanford tar.gz archive.
+redistribution: "Do not redistribute raw image files. Store manifests and image identifiers only."

@@ -1,0 +1,36 @@
+# Paired two-stage hierarchical percentile bootstrap (Phase 3 Section 9.3).
+schema_version: "1.0"
+
+method: paired_two_stage_hierarchical_percentile
+resamples: 10000
+# Computational reproducibility seed only; fixed before any test access and
+# never chosen from observed results. Does not alter the statistical design.
+rng_seed: 20261212
+
+outer_stage:
+  units: five_paired_replicate_ids
+  sampling: with_replacement
+
+inner_stage:
+  units: test_image_ids_within_four_fixed_test_groups
+  draws_per_iteration: one_groupwise_draw
+  shared_across: [resampled_replicate_copies, all_arms, both_selection_rules, all_metrics]
+  prohibition: never_resample_the_same_test_set_separately_per_replicate
+
+recompute_per_resample:
+  - group_accuracies
+  - WGA
+  - TDWA
+  - pooled_accuracy
+  - accuracy_gap
+  - DFR_WGA
+  - recovery_gap
+  - all_pre_specified_contrasts
+
+multiplicity: bonferroni_per_contrast_within_family
+
+interpretation_limits:
+  outer_units: 5
+  note: >-
+    Intervals are estimation aids; no strong population-level confirmatory
+    claims. A wide interval is unresolved evidence, not evidence of no effect.
