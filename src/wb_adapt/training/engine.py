@@ -11,7 +11,7 @@ import numpy as np
 
 from .. import constants
 from ..config import AllConfigs, config_hash
-from ..data.preprocessing import normalize_batch
+from ..data.preprocessing import CLIP_MEAN, CLIP_STD
 from ..features.cache import load_features
 from ..identifiers import RunDefinition
 from ..logging import log_event
@@ -42,7 +42,12 @@ from .linear_probe import (
     compute_class_weights,
     fit_linear_probe,
 )
-from .models import build_arm_model, build_param_groups
+from .models import (
+    build_arm_model,
+    build_param_groups,
+    load_trainable_state_dict,
+    trainable_state_dict,
+)
 from .subset_loader import (
     load_or_build_uint8_cache,
     load_subset_ids,
@@ -275,16 +280,37 @@ def execute_lp_run(
     return {"manifest": manifest, "result": result_payload, "commit_ids": commit_ids}
 
 
+def normalize_u8_batch_torch(
+    u8_batch: np.ndarray,
+    device: str,
+    mean_t: Any = None,
+    std_t: Any = None,
+):
+    """Vectorized CLIP mean/std normalization on device from HxWx3 uint8 array."""
+    import torch
+
+    if mean_t is None:
+        mean_t = torch.tensor(CLIP_MEAN, dtype=torch.float32, device=device).view(1, 3, 1, 1)
+    if std_t is None:
+        std_t = torch.tensor(CLIP_STD, dtype=torch.float32, device=device).view(1, 3, 1, 1)
+    t = torch.from_numpy(np.ascontiguousarray(u8_batch)).to(device=device, non_blocking=True)
+    x = t.permute(0, 3, 1, 2).to(dtype=torch.float32).div_(255.0)
+    return x.sub_(mean_t).div_(std_t)
+
+
 def _evaluate_encoder(model: Any, images_u8: np.ndarray, ys: np.ndarray, groups: list[str], device: str, batch_size: int = 64) -> dict[str, Any]:
     import torch
 
     model.eval()
     preds: list[int] = []
     use_amp = device.startswith("cuda")
+    mean_t = torch.tensor(CLIP_MEAN, dtype=torch.float32, device=device).view(1, 3, 1, 1)
+    std_t = torch.tensor(CLIP_STD, dtype=torch.float32, device=device).view(1, 3, 1, 1)
     with torch.no_grad():
         for i in range(0, len(images_u8), batch_size):
-            batch = np.stack([normalize_batch(img) for img in images_u8[i : i + batch_size]])
-            xb = torch.from_numpy(batch).to(device=device, dtype=torch.float32)
+            xb = normalize_u8_batch_torch(
+                images_u8[i : i + batch_size], device, mean_t, std_t
+            )
             with torch.amp.autocast("cuda", enabled=use_amp):
                 logits = model(xb)
             preds.extend(logits.argmax(dim=-1).cpu().tolist())
@@ -304,8 +330,11 @@ def execute_encoder_run(
     epochs: int | None = None,
     stop_after_epoch: int | None = None,
     gradient_checkpointing: bool = False,
+    preloaded_caches: dict[str, dict[str, Any]] | None = None,
+    local_files_only: bool = False,
 ) -> dict[str, Any]:
     """Execute or resume a trainable encoder run (LoRA or Full FT)."""
+    import gc
     import random
     import torch
     import torch.nn.functional as F
@@ -329,14 +358,28 @@ def execute_encoder_run(
     _ensure_running_status(ledger, defn.run_id, cfg_sha)
 
     cache_dir = work_root / "image_cache"
-    train_cache, _ = load_or_build_uint8_cache(
-        data_access, pre_eval, Split.TRAIN.value,
-        cache_dir / "train_uint8.npz", int(cfg.dataset["split_totals"]["train"]),
-    )
-    val_cache, _ = load_or_build_uint8_cache(
-        data_access, pre_eval, Split.VALIDATION.value,
-        cache_dir / "validation_uint8.npz", int(cfg.dataset["split_totals"]["validation"]),
-    )
+    if preloaded_caches and "train" in preloaded_caches:
+        pre_eval.request_features(Split.TRAIN)
+        train_cache = preloaded_caches["train"]
+    else:
+        train_cache, _ = load_or_build_uint8_cache(
+            data_access, pre_eval, Split.TRAIN.value,
+            cache_dir / "train_uint8.npz", int(cfg.dataset["split_totals"]["train"]),
+        )
+        if preloaded_caches is not None:
+            preloaded_caches["train"] = train_cache
+
+    if preloaded_caches and "validation" in preloaded_caches:
+        pre_eval.request_features(Split.VALIDATION)
+        val_cache = preloaded_caches["validation"]
+    else:
+        val_cache, _ = load_or_build_uint8_cache(
+            data_access, pre_eval, Split.VALIDATION.value,
+            cache_dir / "validation_uint8.npz", int(cfg.dataset["split_totals"]["validation"]),
+        )
+        if preloaded_caches is not None:
+            preloaded_caches["validation"] = val_cache
+
     sel_ids, _ = load_validation_halves(repo_root)
     train_idx, rel_m, sha_m, group_counts = _prepare_training_ids(
         repo_root, defn, train_cache["ids"]
@@ -352,6 +395,8 @@ def execute_encoder_run(
     cw_dict = compute_class_weights(y_train) if defn.loss == "class_weighted" else None
     active_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = active_device.startswith("cuda")
+    if use_amp:
+        torch.backends.cudnn.benchmark = True
 
     seed = _seed_for_run(defn)
     random.seed(seed)
@@ -365,6 +410,7 @@ def execute_encoder_run(
         head_seed=seed,
         base_clip_model=base_clip_model,
         gradient_checkpointing=gradient_checkpointing,
+        local_files_only=local_files_only,
     )
     model = model.to(active_device)
 
@@ -404,7 +450,7 @@ def execute_encoder_run(
         ckpt = torch.load(resume_path, map_location=active_device, weights_only=False)
         if ckpt.get("run_id") != defn.run_id or ckpt.get("config_sha256") != cfg_sha:
             raise TrainingEngineError(f"resume state mismatch in {resume_path}")
-        model.load_state_dict(ckpt["model_state_dict"])
+        load_trainable_state_dict(model, ckpt["model_state_dict"])
         optimizer.load_state_dict(ckpt["optimizer_state_dict"])
         scheduler.load_state_dict(ckpt["scheduler_state_dict"])
         scaler.load_state_dict(ckpt["grad_scaler_state_dict"])
@@ -422,9 +468,13 @@ def execute_encoder_run(
         if cw_dict is not None
         else None
     )
+    mean_t = torch.tensor(CLIP_MEAN, dtype=torch.float32, device=active_device).view(1, 3, 1, 1)
+    std_t = torch.tensor(CLIP_STD, dtype=torch.float32, device=active_device).view(1, 3, 1, 1)
+    y_train_t = torch.from_numpy(y_train).to(device=active_device, dtype=torch.long)
     trainable_params = [p for p in model.parameters() if p.requires_grad]
 
     for epoch in range(start_epoch, total_epochs):
+        ep_t0 = time.time()
         model.train()
         perm = torch.randperm(n, generator=loader_gen).tolist()
         micro = [perm[i : i + phys_bs] for i in range(0, n, phys_bs)]
@@ -436,9 +486,8 @@ def execute_encoder_run(
             optimizer.zero_grad(set_to_none=True)
             window_loss_val = 0.0
             for ix in window:
-                batch_np = np.stack([normalize_batch(X_train_u8[k]) for k in ix])
-                xb = torch.from_numpy(batch_np).to(device=active_device, dtype=torch.float32)
-                yb = torch.from_numpy(y_train[ix]).to(device=active_device, dtype=torch.long)
+                xb = normalize_u8_batch_torch(X_train_u8[ix], active_device, mean_t, std_t)
+                yb = y_train_t[ix]
                 with torch.amp.autocast("cuda", enabled=use_amp):
                     logits = model(xb)
                     loss_sum = F.cross_entropy(logits, yb, weight=cw_tensor, reduction="sum")
@@ -458,15 +507,23 @@ def execute_encoder_run(
         val_metrics["train_loss"] = float(last_loss)
         val_metrics["lr_at_step"] = global_step
         history.append(val_metrics)
+        print(
+            f"  [{defn.run_id}] epoch {epoch + 1:02d}/{total_epochs} "
+            f"loss={last_loss:.4f} tdwa={val_metrics['tdwa']:.4f} "
+            f"wga={val_metrics['wga']:.4f} ({time.time() - ep_t0:.1f}s)",
+            flush=True,
+        )
 
         def _save_best(path: Path) -> None:
             atomic_torch_save(
                 path,
                 {
                     "run_id": defn.run_id,
+                    "arm": defn.arm,
                     "epoch": epoch + 1,
                     "config_sha256": cfg_sha,
-                    "model_state_dict": model.state_dict(),
+                    "trainable_only": True,
+                    "model_state_dict": trainable_state_dict(model),
                 },
             )
 
@@ -476,11 +533,13 @@ def execute_encoder_run(
             resume_path,
             {
                 "run_id": defn.run_id,
+                "arm": defn.arm,
                 "config_sha256": cfg_sha,
+                "trainable_only": True,
                 "completed_epoch": epoch + 1,
                 "global_step": global_step,
                 "final_window_size": final_window_size,
-                "model_state_dict": model.state_dict(),
+                "model_state_dict": trainable_state_dict(model),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "scheduler_state_dict": scheduler.state_dict(),
                 "grad_scaler_state_dict": scaler.state_dict(),
@@ -582,6 +641,12 @@ def execute_encoder_run(
                 "quality_gates_passed": True,
             },
         )
+    if resume_path.is_file():
+        resume_path.unlink()
+    del model, optimizer, scaler, scheduler
+    gc.collect()
+    if use_amp and torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return {"manifest": manifest, "result": result_payload, "commit_ids": commit_ids}
 
 

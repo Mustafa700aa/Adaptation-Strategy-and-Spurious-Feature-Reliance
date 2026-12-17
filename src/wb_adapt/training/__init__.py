@@ -10,7 +10,14 @@ from .engine import (
     run_training_selftest,
 )
 from .linear_probe import compute_class_weights, fit_linear_probe
-from .models import ModelGateError, build_arm_model, build_param_groups, verify_arm_model_gates
+from .models import (
+    ModelGateError,
+    build_arm_model,
+    build_param_groups,
+    load_trainable_state_dict,
+    trainable_state_dict,
+    verify_arm_model_gates,
+)
 
 __all__ = [
     "CheckpointTracker",
@@ -24,7 +31,9 @@ __all__ = [
     "execute_encoder_run",
     "execute_lp_run",
     "fit_linear_probe",
+    "load_trainable_state_dict",
     "run_config_hash",
     "run_training_selftest",
+    "trainable_state_dict",
     "verify_arm_model_gates",
 ]

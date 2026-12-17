@@ -10,22 +10,29 @@ import numpy as np
 from .. import constants
 
 
-def _load_pil_processor(mid, rev):
+def _load_pil_processor(mid, rev, *, local_files_only=False):
     from transformers import AutoImageProcessor, CLIPProcessor
 
+    extra = {'local_files_only': True} if local_files_only else {}
     # Transformers v5 defaults CLIPProcessor to TorchvisionBackend, whose
     # bicubic kernel differs from PIL by ~0.028 in normalized space. Explicitly
     # request the PIL backend so preprocessing matches preprocess_to_uint8.
     try:
-        return AutoImageProcessor.from_pretrained(mid, revision=rev, backend='pil')
+        return AutoImageProcessor.from_pretrained(
+            mid, revision=rev, backend='pil', **extra
+        )
     except TypeError:
         try:
-            return CLIPProcessor.from_pretrained(mid, revision=rev, use_fast=False)
+            return CLIPProcessor.from_pretrained(
+                mid, revision=rev, use_fast=False, **extra
+            )
         except TypeError:
-            return CLIPProcessor.from_pretrained(mid, revision=rev)
+            return CLIPProcessor.from_pretrained(
+                mid, revision=rev, **extra
+            )
 
 
-def load_pinned_clip(model_id=None, revision=None):
+def load_pinned_clip(model_id=None, revision=None, *, local_files_only=False):
     try:
         from transformers import CLIPModel
     except ImportError as exc:
@@ -34,8 +41,15 @@ def load_pinned_clip(model_id=None, revision=None):
             'run this in the Colab GPU environment') from exc
     mid = model_id or constants.MODEL_LOCKED['model_id']
     rev = revision or constants.MODEL_LOCKED['revision']
-    model = CLIPModel.from_pretrained(mid, revision=rev)
-    processor = _load_pil_processor(mid, rev)
+    extra = {'local_files_only': True} if local_files_only else {}
+    try:
+        model = CLIPModel.from_pretrained(mid, revision=rev, **extra)
+        processor = _load_pil_processor(mid, rev, local_files_only=local_files_only)
+    except OSError:
+        if not local_files_only:
+            raise
+        model = CLIPModel.from_pretrained(mid, revision=rev)
+        processor = _load_pil_processor(mid, rev)
     model.eval()
     return model, processor
 

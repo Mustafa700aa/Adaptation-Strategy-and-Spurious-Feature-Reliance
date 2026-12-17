@@ -311,6 +311,8 @@ def run_tuning(
         data_access = DataAccess(cfg, expected, audit)
 
     completed_this_call: list[str] = []
+    preloaded_caches: dict[str, dict[str, Any]] = {}
+    encoder_runs_done = 0
     for defn in pending:
         lrs = learning_rates_for_run(cfg, defn.arm, float(defn.lr_candidate))
         log_event("tuning_run_start", run_id=defn.run_id, learning_rates=lrs)
@@ -326,15 +328,20 @@ def run_tuning(
                 provisional_lr=False,
             )
         else:
-            enc_runner(
-                repo_root=root,
-                cfg=cfg,
-                defn=defn,
-                learning_rates=lrs,
-                data_access=data_access,
-                ledger=ledger,
-                gradient_checkpointing=gradient_checkpointing,
-            )
+            kwargs: dict[str, Any] = {
+                "repo_root": root,
+                "cfg": cfg,
+                "defn": defn,
+                "learning_rates": lrs,
+                "data_access": data_access,
+                "ledger": ledger,
+                "gradient_checkpointing": gradient_checkpointing,
+            }
+            if run_encoder_fn is None:
+                kwargs["preloaded_caches"] = preloaded_caches
+                kwargs["local_files_only"] = encoder_runs_done > 0
+            enc_runner(**kwargs)
+            encoder_runs_done += 1
         completed_this_call.append(defn.run_id)
 
     total_succeeded = sum(

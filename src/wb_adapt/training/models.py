@@ -82,6 +82,7 @@ def build_arm_model(
     head_seed: int,
     base_clip_model: Any | None = None,
     gradient_checkpointing: bool = False,
+    local_files_only: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Construct an adapted CLIP classifier for ``arm`` and verify all gates."""
     try:
@@ -98,7 +99,7 @@ def build_arm_model(
 
     if base_clip_model is None:
         from ..models.clip import load_pinned_clip
-        clip_model, _ = load_pinned_clip()
+        clip_model, _ = load_pinned_clip(local_files_only=local_files_only)
     else:
         clip_model = base_clip_model
 
@@ -234,3 +235,22 @@ def verify_arm_model_gates(model: Any, arm: str) -> int:
             )
 
     return int(sum(p.numel() for _, p in trainable))
+
+
+def trainable_state_dict(model: Any) -> dict[str, Any]:
+    """Return a CPU state_dict containing only trainable parameters.
+
+    Frozen CLIP weights and the unused text tower are excluded, keeping LoRA
+    checkpoints ~2-10 MB instead of ~600 MB and excluding unused text weights
+    from Full FT checkpoints.
+    """
+    return {
+        name: param.detach().cpu().clone()
+        for name, param in model.named_parameters()
+        if param.requires_grad
+    }
+
+
+def load_trainable_state_dict(model: Any, state_dict: dict[str, Any]) -> None:
+    """Load trainable weights (or a full legacy state_dict) into ``model``."""
+    model.load_state_dict(state_dict, strict=False)

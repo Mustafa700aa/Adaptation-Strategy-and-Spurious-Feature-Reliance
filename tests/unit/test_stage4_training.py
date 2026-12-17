@@ -26,6 +26,8 @@ from wb_adapt.training.models import (
     ModelGateError,
     init_shared_head_arrays,
     is_weight_decay_excluded,
+    load_trainable_state_dict,
+    trainable_state_dict,
     verify_arm_model_gates,
 )
 from wb_adapt.training.subset_loader import (
@@ -241,3 +243,39 @@ def test_training_selftest_passes_locally(repo_root, cfg):
     assert report["pass"] is True
     assert report["training_selftest"]["checkpoint_dedup_and_cleanup"] is True
     assert report["training_selftest"]["manifest_schema_valid"] is True
+
+
+def test_trainable_state_dict_excludes_frozen_params():
+    class TensorLike:
+        def __init__(self, val, requires_grad):
+            self.val = val
+            self.requires_grad = requires_grad
+
+        def detach(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def clone(self):
+            return self.val
+
+    class FakeModel:
+        def __init__(self):
+            self.loaded = None
+
+        def named_parameters(self):
+            return [
+                ("head.weight", TensorLike("w_head", True)),
+                ("clip_model.text_model.weight", TensorLike("w_text", False)),
+                ("clip_model.vision_model.lora_A.weight", TensorLike("w_lora", True)),
+            ]
+
+        def load_state_dict(self, sd, strict=True):
+            self.loaded = (sd, strict)
+
+    m = FakeModel()
+    sd = trainable_state_dict(m)
+    assert sd == {"head.weight": "w_head", "clip_model.vision_model.lora_A.weight": "w_lora"}
+    load_trainable_state_dict(m, sd)
+    assert m.loaded == (sd, False)
