@@ -16,10 +16,11 @@ from .cli_data import (cmd_create_subsets, cmd_create_validation_split,
                        cmd_data_download, cmd_data_verify, cmd_verify_subsets)
 from .cli_pilot import cmd_pilot
 from .cli_selftest import cmd_storage_selftest
+from .cli_training import cmd_training_dry_run, cmd_training_selftest
 from .config import ConfigError
 
 STAGE_OF_COMMAND = {
-    'training': 4, 'tune': 5, 'core': 6,
+    'tune': 5, 'core': 6,
     'diagnostics': 7, 'sensitivity': 8, 'release': 9, 'test': 9,
     'analysis': 9,
 }
@@ -95,8 +96,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--batch-size', type=int, default=64)
     p.set_defaults(func=cmd_pilot)
 
+    p = sub.add_parser('training', help='training engine checks (Stage 4)')
+    tsub = p.add_subparsers(dest='training_command', required=True)
+    pt = tsub.add_parser('self-test', parents=[repo_parent])
+    pt.add_argument('--profile', choices=['local', 'colab'], default='local')
+    pt.set_defaults(func=cmd_training_selftest)
+    pd = tsub.add_parser('dry-run', parents=[repo_parent])
+    pd.add_argument('--profile', choices=['local', 'colab'], default='local')
+    pd.add_argument('--run-id', required=True)
+    pd.set_defaults(func=cmd_training_dry_run)
+
     for name, help_text in [
-        ('training', 'training engine checks (Stage 4)'),
         ('tune', 'learning-rate tuning (Stage 5)'),
         ('core', 'core experimental grid (Stage 6)'),
         ('diagnostics', 'DFR/s-DFR diagnostics (Stage 7)'),

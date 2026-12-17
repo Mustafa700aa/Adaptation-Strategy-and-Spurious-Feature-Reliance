@@ -84,7 +84,7 @@ def test_storage_selftest_passes(capsys, repo):
 
 
 @pytest.mark.parametrize("command,stage", [
-    ("training", 4), ("tune", 5), ("core", 6),
+    ("tune", 5), ("core", 6),
     ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
     ("analysis", 9),
 ])
@@ -92,6 +92,24 @@ def test_stage_commands_refuse_until_their_stage(capsys, repo, command, stage):
     rc = main(["--repo-root", repo, command])
     assert rc == 2
     assert f"Stage {stage}" in capsys.readouterr().err
+
+
+def test_training_selftest_exits_zero(capsys, repo):
+    rc = main(["--repo-root", repo, "training", "self-test", "--profile", "local"])
+    assert rc == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["pass"] is True
+
+
+def test_training_dry_run_exits_zero(capsys, repo):
+    run_id = "sensitivity__lora_16__level_005__replicate_1__class_weighted"
+    rc = main(["training", "dry-run", "--profile", "local", "--run-id", run_id, "--repo-root", repo])
+    assert rc == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["stage"] == 4
+    assert info["train_examples"] == 4567
+    assert info["final_window_size"] == 23
+    assert info["class_weights"] is not None
 
 
 def test_pilot_dry_run_exits_zero(capsys, repo):

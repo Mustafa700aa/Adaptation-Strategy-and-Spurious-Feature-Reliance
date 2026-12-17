@@ -78,6 +78,7 @@ wb-adapt storage self-test
 wb-adapt data download / verify / create-validation-split / create-subsets / verify-subsets
 wb-adapt pilot --dry-run
 wb-adapt pilot --profile colab
+wb-adapt training self-test --profile colab
 ```
 
 Stage-specific commands (`data`, `pilot`, `tune`, `core`, `diagnostics`,
@@ -121,8 +122,8 @@ marker. Drive FUSE atomicity is never assumed.
 |-------|----------|--------|
 | 1 | Foundation: repo, config system, ledger, storage, sealed test, CLI | Complete (5d9e11c) |
 | 2 | Dataset integrity, validation split, nested subsets | Complete |
-| 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Ready for Colab pilot (`wb-adapt pilot`) |
-| 4 | Training engine, checkpoints, resume validation | Not started |
+| 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Complete (Colab T4 pilot verified; ceiling rule not triggered at 88.41% DFR-WGA) |
+| 4 | Training engine, checkpoints, resume validation | Local engine & self-tests ready; Colab validation pending |
 | 5 | Learning-rate tuning and freeze | Not started |
 | 6 | Core grid (80 runs + 20 LP fits) | Not started |
 | 7 | DFR/s-DFR diagnostics, drift | Not started |
