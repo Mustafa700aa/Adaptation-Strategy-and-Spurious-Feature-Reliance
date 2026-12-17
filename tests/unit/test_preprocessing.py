@@ -66,3 +66,45 @@ def test_feature_cache_roundtrip(tmp_path):
     assert payload['y'] == [0, 1]
     assert np.allclose(payload['features'], feats, atol=1e-7)
     assert loaded_meta['count'] == 2
+
+
+def test_load_pinned_clip_requests_pil_backend(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from wb_adapt.models.clip import load_pinned_clip
+
+    calls = []
+
+    class FakeModel:
+        def eval(self):
+            self.eval_called = True
+
+    class FakeCLIPModel:
+        @staticmethod
+        def from_pretrained(mid, revision=None):
+            return FakeModel()
+
+    class FakeAutoImageProcessor:
+        @staticmethod
+        def from_pretrained(mid, revision=None, **kwargs):
+            calls.append((mid, revision, kwargs))
+            return SimpleNamespace(backend=kwargs.get('backend'))
+
+    class FakeCLIPProcessor:
+        @staticmethod
+        def from_pretrained(mid, revision=None, **kwargs):
+            raise AssertionError('fallback should not run when backend=pil works')
+
+    monkeypatch.setitem(
+        sys.modules,
+        'transformers',
+        SimpleNamespace(
+            CLIPModel=FakeCLIPModel,
+            AutoImageProcessor=FakeAutoImageProcessor,
+            CLIPProcessor=FakeCLIPProcessor,
+        ),
+    )
+    model, proc = load_pinned_clip()
+    assert model.eval_called is True
+    assert proc.backend == 'pil'
+    assert calls[0][2] == {'backend': 'pil'}

@@ -10,9 +10,24 @@ import numpy as np
 from .. import constants
 
 
+def _load_pil_processor(mid, rev):
+    from transformers import AutoImageProcessor, CLIPProcessor
+
+    # Transformers v5 defaults CLIPProcessor to TorchvisionBackend, whose
+    # bicubic kernel differs from PIL by ~0.028 in normalized space. Explicitly
+    # request the PIL backend so preprocessing matches preprocess_to_uint8.
+    try:
+        return AutoImageProcessor.from_pretrained(mid, revision=rev, backend='pil')
+    except TypeError:
+        try:
+            return CLIPProcessor.from_pretrained(mid, revision=rev, use_fast=False)
+        except TypeError:
+            return CLIPProcessor.from_pretrained(mid, revision=rev)
+
+
 def load_pinned_clip(model_id=None, revision=None):
     try:
-        from transformers import CLIPModel, CLIPProcessor
+        from transformers import CLIPModel
     except ImportError as exc:
         raise RuntimeError(
             'transformers and torch are required for CLIP loading; '
@@ -20,7 +35,7 @@ def load_pinned_clip(model_id=None, revision=None):
     mid = model_id or constants.MODEL_LOCKED['model_id']
     rev = revision or constants.MODEL_LOCKED['revision']
     model = CLIPModel.from_pretrained(mid, revision=rev)
-    processor = CLIPProcessor.from_pretrained(mid, revision=rev)
+    processor = _load_pil_processor(mid, rev)
     model.eval()
     return model, processor
 
@@ -32,5 +47,7 @@ def extract_embeddings(model, normalized_batch, device='cpu'):
     with torch.no_grad():
         t = torch.from_numpy(arr).to(device)
         emb = model.get_image_features(pixel_values=t)
+        if hasattr(emb, 'pooler_output'):
+            emb = emb.pooler_output
         emb = torch.nn.functional.normalize(emb, dim=-1)
     return emb.cpu().numpy().astype(np.float32)
