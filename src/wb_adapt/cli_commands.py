@@ -42,11 +42,26 @@ def cmd_env_verify(args) -> int:
         ok = False
     if args.profile == "colab":
         try:
-            import torch  # noqa: F401
+            import torch
             report["torch_available"] = True
+            report["torch_version"] = torch.__version__
+            report["cuda"] = torch.version.cuda
+            report["gpu"] = (
+                torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+            )
         except ImportError:
             report["torch_available"] = False
             ok = False
+        colab_pkgs = {}
+        for mod_name in ("transformers", "peft", "datasets", "sklearn",
+                         "numpy", "pyarrow", "PIL"):
+            try:
+                mod = __import__(mod_name)
+                colab_pkgs[mod_name] = getattr(mod, "__version__", "installed")
+            except ImportError:
+                colab_pkgs[mod_name] = None
+                ok = False
+        report["colab_packages"] = colab_pkgs
     print(json.dumps(report, indent=2, default=str))
     return 0 if ok else 1
 

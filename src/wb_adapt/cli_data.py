@@ -43,6 +43,41 @@ def _levels_quota(expected) -> dict:
     return {int(k): v for k, v in expected['minority_group_levels'].items()}
 
 
+def cmd_data_download(args) -> int:
+    repo_root = _repo_root(args)
+    cfg = load_configs(repo_root, args.profile)
+    expected = _expected_manifest(repo_root)
+    cache_root = Path(cfg.paths['dataset_cache'])
+    repo = expected['dataset']['repository']
+    rev = expected['dataset']['revision']
+    results = {}
+    for split in ('train', 'validation', 'test'):
+        path = dataset.local_parquet_path(cache_root, split)
+        want = expected['parquet_sha256'][path.name]
+        if path.is_file():
+            if split == 'test':
+                digest = PreFreezeDataAccess(_audit(cfg)).integrity_sha256(
+                    Split.TEST, path)
+            else:
+                from .storage.atomic import sha256_file
+                digest = sha256_file(path)
+            if digest == want:
+                results[split] = {'path': str(path), 'status': 'cached', 'sha256': digest}
+                continue
+        downloaded = dataset.download_split(repo, rev, split, cache_root)
+        if split == 'test':
+            digest = PreFreezeDataAccess(_audit(cfg)).integrity_sha256(
+                Split.TEST, downloaded)
+        else:
+            digest = dataset.verify_parquet_sha256(downloaded, want)
+        if digest != want:
+            print(f'SHA-256 mismatch after downloading {split}')
+            return 1
+        results[split] = {'path': str(downloaded), 'status': 'downloaded', 'sha256': digest}
+    print(json.dumps({'repository': repo, 'revision': rev, 'splits': results}, indent=2))
+    return 0
+
+
 def cmd_data_verify(args) -> int:
     repo_root = _repo_root(args)
     cfg = load_configs(repo_root, args.profile)

@@ -68,12 +68,9 @@ def get_logger() -> logging.Logger:
 def log_event(message: str, **fields: Any) -> None:
     """Log a message with structured fields (rendered in the JSONL log)."""
     logger = get_logger()
-    # Attach fields so the JSON formatter can pick them up.
-    record = logger.makeRecord(
-        _LOGGER_NAME, logging.INFO, __file__, 1, message, None, None
+    logger.info(
+        "%s %s",
+        message,
+        json.dumps(fields, default=str, sort_keys=True),
+        extra={"event_fields": fields},
     )
-    record.event_fields = fields
-    for handler in logger.handlers:
-        if isinstance(handler, _JsonFileHandler):
-            handler.emit(record)
-    logger.info("%s %s", message, json.dumps(fields, default=str, sort_keys=True))

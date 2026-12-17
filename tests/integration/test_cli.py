@@ -84,7 +84,7 @@ def test_storage_selftest_passes(capsys, repo):
 
 
 @pytest.mark.parametrize("command,stage", [
-("pilot", 3), ("training", 4), ("tune", 5), ("core", 6),
+    ("training", 4), ("tune", 5), ("core", 6),
     ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
     ("analysis", 9),
 ])
@@ -92,6 +92,21 @@ def test_stage_commands_refuse_until_their_stage(capsys, repo, command, stage):
     rc = main(["--repo-root", repo, command])
     assert rc == 2
     assert f"Stage {stage}" in capsys.readouterr().err
+
+
+def test_pilot_dry_run_exits_zero(capsys, repo):
+    rc = main(["--repo-root", repo, "pilot", "--profile", "local", "--dry-run"])
+    assert rc == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["stage"] == 3
+    assert plan["validation_partition"] == {"selection_half": 601, "dfr_half": 598}
+    assert plan["test_access_permitted"] is False
+
+
+def test_pilot_without_torch_fails_cleanly(capsys, repo):
+    rc = main(["--repo-root", repo, "pilot", "--profile", "local"])
+    assert rc == 1
+    assert "PILOT ERROR" in capsys.readouterr().err
 
 
 def test_invalid_config_reports_error(capsys, tmp_path, repo):

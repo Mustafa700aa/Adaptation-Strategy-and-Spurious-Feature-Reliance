@@ -13,12 +13,13 @@ from . import STAGE
 from .cli_commands import (cmd_config_materialize, cmd_config_validate,
                            cmd_env_verify, cmd_status)
 from .cli_data import (cmd_create_subsets, cmd_create_validation_split,
-                       cmd_data_verify, cmd_verify_subsets)
+                       cmd_data_download, cmd_data_verify, cmd_verify_subsets)
+from .cli_pilot import cmd_pilot
 from .cli_selftest import cmd_storage_selftest
 from .config import ConfigError
 
 STAGE_OF_COMMAND = {
-    'pilot': 3, 'training': 4, 'tune': 5, 'core': 6,
+    'training': 4, 'tune': 5, 'core': 6,
     'diagnostics': 7, 'sensitivity': 8, 'release': 9, 'test': 9,
     'analysis': 9,
 }
@@ -65,6 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser('data', help='dataset integrity and splits (Stage 2)')
     dsub = p.add_subparsers(dest='data_command', required=True)
+    pd = dsub.add_parser('download')
+    pd.add_argument('--profile', choices=['local', 'colab'], default='local')
+    pd.set_defaults(func=cmd_data_download)
     pd = dsub.add_parser('verify')
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_data_verify)
@@ -78,8 +82,16 @@ def build_parser() -> argparse.ArgumentParser:
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_verify_subsets)
 
+    p = sub.add_parser('pilot', help='frozen-CLIP pilot (Stage 3)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true',
+                   help='validate manifests and print the pilot plan without GPU/torch')
+    p.add_argument('--skip-equiv-check', action='store_true',
+                   help='skip CLIPProcessor equivalence check (for synthetic tests only)')
+    p.add_argument('--batch-size', type=int, default=64)
+    p.set_defaults(func=cmd_pilot)
+
     for name, help_text in [
-        ('pilot', 'frozen-CLIP pilot (Stage 3)'),
         ('training', 'training engine checks (Stage 4)'),
         ('tune', 'learning-rate tuning (Stage 5)'),
         ('core', 'core experimental grid (Stage 6)'),
