@@ -2,9 +2,8 @@
 # Adaptation Under Minority-Group Reduction: A Controlled Study of
 # Representation Recoverability and Classifier Robustness in CLIP
 # ViT-B/16 (Waterbirds benchmark).
-# Stage 4 adds the training engine (LP, LoRA-4/16/64, Full FT), Rule-A/B
-# checkpoint selection with deduplication, atomic epoch-boundary resume,
-# arm parameter/LoRA gates, and validated run-manifest generation.
+# Stage 5 adds learning-rate tuning at level 100% (seeds 4701/4702),
+# (TDWA+WGA)/2 selection with smaller-LR tie-breaking, and LR freezing.
 
 __version__ = '0.1.0'
-STAGE = 4  # current implementation stage
+STAGE = 5  # current implementation stage

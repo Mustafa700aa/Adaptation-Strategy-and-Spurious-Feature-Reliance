@@ -17,10 +17,11 @@ from .cli_data import (cmd_create_subsets, cmd_create_validation_split,
 from .cli_pilot import cmd_pilot
 from .cli_selftest import cmd_storage_selftest
 from .cli_training import cmd_training_dry_run, cmd_training_selftest
+from .cli_tune import cmd_tune
 from .config import ConfigError
 
 STAGE_OF_COMMAND = {
-    'tune': 5, 'core': 6,
+    'core': 6,
     'diagnostics': 7, 'sensitivity': 8, 'release': 9, 'test': 9,
     'analysis': 9,
 }
@@ -106,8 +107,20 @@ def build_parser() -> argparse.ArgumentParser:
     pd.add_argument('--run-id', required=True)
     pd.set_defaults(func=cmd_training_dry_run)
 
+    p = sub.add_parser('tune', parents=[repo_parent], help='learning-rate tuning (Stage 5)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true',
+                   help='inspect the 24-run tuning queue and statuses')
+    p.add_argument('--arms', nargs='+',
+                   choices=['lp', 'lora_4', 'lora_16', 'lora_64', 'full_ft'],
+                   default=None, help='optional subset of arms to tune')
+    p.add_argument('--limit', type=int, default=None,
+                   help='maximum number of pending runs to execute in this call')
+    p.add_argument('--gradient-checkpointing', action='store_true',
+                   help='enable gradient checkpointing for full_ft if needed')
+    p.set_defaults(func=cmd_tune)
+
     for name, help_text in [
-        ('tune', 'learning-rate tuning (Stage 5)'),
         ('core', 'core experimental grid (Stage 6)'),
         ('diagnostics', 'DFR/s-DFR diagnostics (Stage 7)'),
         ('sensitivity', 'class-weighted sensitivity (Stage 8)'),

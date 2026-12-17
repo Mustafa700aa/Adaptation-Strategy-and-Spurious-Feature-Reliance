@@ -84,7 +84,7 @@ def test_storage_selftest_passes(capsys, repo):
 
 
 @pytest.mark.parametrize("command,stage", [
-    ("tune", 5), ("core", 6),
+    ("core", 6),
     ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
     ("analysis", 9),
 ])
@@ -92,6 +92,15 @@ def test_stage_commands_refuse_until_their_stage(capsys, repo, command, stage):
     rc = main(["--repo-root", repo, command])
     assert rc == 2
     assert f"Stage {stage}" in capsys.readouterr().err
+
+
+def test_tune_dry_run_exits_zero(capsys, repo):
+    rc = main(["tune", "--profile", "local", "--dry-run", "--repo-root", repo])
+    assert rc == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["stage"] == 5
+    assert plan["total_tuning_runs"] == 24
+    assert plan["test_data_in_tuning"] == "never"
 
 
 def test_training_selftest_exits_zero(capsys, repo):
