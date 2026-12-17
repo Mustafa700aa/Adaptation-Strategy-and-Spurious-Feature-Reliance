@@ -74,15 +74,23 @@ def restore_rng_states(states: dict[str, Any], loader_generator: Any = None) -> 
         np.random.set_state(states["numpy"])
     if states.get("torch_cpu") is not None:
         import torch
-        torch.set_rng_state(states["torch_cpu"])
+        torch.set_rng_state(states["torch_cpu"].detach().to(device="cpu", dtype=torch.uint8))
         if states.get("torch_cuda") is not None and torch.cuda.is_available():
-            torch.cuda.set_rng_state_all(states["torch_cuda"])
+            cuda_states = [
+                s.detach().to(device="cpu", dtype=torch.uint8)
+                for s in states["torch_cuda"]
+            ]
+            torch.cuda.set_rng_state_all(cuda_states)
     if (
         loader_generator is not None
         and states.get("loader_generator") is not None
         and hasattr(loader_generator, "set_state")
     ):
-        loader_generator.set_state(states["loader_generator"])
+        import torch
+        lg = states["loader_generator"]
+        if hasattr(lg, "detach"):
+            lg = lg.detach().to(device="cpu", dtype=torch.uint8)
+        loader_generator.set_state(lg)
 
 
 class CheckpointTracker:

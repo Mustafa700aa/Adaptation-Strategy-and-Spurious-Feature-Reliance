@@ -279,3 +279,47 @@ def test_trainable_state_dict_excludes_frozen_params():
     assert sd == {"head.weight": "w_head", "clip_model.vision_model.lora_A.weight": "w_lora"}
     load_trainable_state_dict(m, sd)
     assert m.loaded == (sd, False)
+
+
+def test_restore_rng_states_coerces_byte_tensors(monkeypatch):
+    import sys
+    from wb_adapt.training.checkpointing import restore_rng_states
+
+    calls = {}
+
+    class FakeTensor:
+        def __init__(self, tag):
+            self.tag = tag
+
+        def detach(self):
+            return self
+
+        def to(self, *, device=None, dtype=None):
+            return (self.tag, device, dtype)
+
+    class FakeGen:
+        def set_state(self, val):
+            calls["loader"] = val
+
+    fake_torch = SimpleNamespace(
+        uint8="uint8",
+        set_rng_state=lambda s: calls.__setitem__("cpu", s),
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            set_rng_state_all=lambda s: calls.__setitem__("cuda", s),
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    restore_rng_states(
+        {
+            "python": None,
+            "numpy": None,
+            "torch_cpu": FakeTensor("cpu"),
+            "torch_cuda": [FakeTensor("cuda0")],
+            "loader_generator": FakeTensor("gen"),
+        },
+        loader_generator=FakeGen(),
+    )
+    assert calls["cpu"] == ("cpu", "cpu", "uint8")
+    assert calls["cuda"] == [("cuda0", "cpu", "uint8")]
+    assert calls["loader"] == ("gen", "cpu", "uint8")

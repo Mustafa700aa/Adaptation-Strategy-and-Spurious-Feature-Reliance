@@ -447,7 +447,7 @@ def execute_encoder_run(
     resumed_from_epoch: int | None = None
 
     if resume_path.is_file():
-        ckpt = torch.load(resume_path, map_location=active_device, weights_only=False)
+        ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
         if ckpt.get("run_id") != defn.run_id or ckpt.get("config_sha256") != cfg_sha:
             raise TrainingEngineError(f"resume state mismatch in {resume_path}")
         load_trainable_state_dict(model, ckpt["model_state_dict"])
