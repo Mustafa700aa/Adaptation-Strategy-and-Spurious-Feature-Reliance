@@ -11,7 +11,7 @@
 transformers        # pinned by probe
 peft                # pinned by probe
 datasets            # pinned by probe
-scikit-learn        # pinned by probe
+scikit-learn<1.8    # pinned by probe (<1.8 preserves LogisticRegression penalty='l1')
 # --- pinned from the start ---
 PyYAML==6.0.4
 jsonschema==4.26.0

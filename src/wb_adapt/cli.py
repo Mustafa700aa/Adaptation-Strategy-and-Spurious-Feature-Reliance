@@ -38,51 +38,55 @@ def build_parser() -> argparse.ArgumentParser:
         description='Reproducible implementation: Adaptation Under '
                     'Minority-Group Reduction (CLIP ViT-B/16, Waterbirds)')
     parser.add_argument('--repo-root', default='.', help='repository root')
+    repo_parent = argparse.ArgumentParser(add_help=False)
+    repo_parent.add_argument(
+        '--repo-root', default=argparse.SUPPRESS, help='repository root'
+    )
     sub = parser.add_subparsers(dest='command', required=True)
 
     p = sub.add_parser('env', help='environment verification')
     esub = p.add_subparsers(dest='env_command', required=True)
-    pv = esub.add_parser('verify')
+    pv = esub.add_parser('verify', parents=[repo_parent])
     pv.add_argument('--profile', choices=['local', 'colab'], default='local')
     pv.set_defaults(func=cmd_env_verify)
 
     p = sub.add_parser('config', help='configuration commands')
     csub = p.add_subparsers(dest='config_command', required=True)
-    pv = csub.add_parser('validate')
+    pv = csub.add_parser('validate', parents=[repo_parent])
     pv.add_argument('--profile', choices=['local', 'colab'], default='local')
     pv.set_defaults(func=cmd_config_validate)
-    pm = csub.add_parser('materialize')
+    pm = csub.add_parser('materialize', parents=[repo_parent])
     pm.add_argument('--profile', choices=['local', 'colab'], default='local')
     pm.set_defaults(func=cmd_config_materialize)
 
-    p = sub.add_parser('status', help='ledger status summary')
+    p = sub.add_parser('status', parents=[repo_parent], help='ledger status summary')
     p.add_argument('--profile', choices=['local', 'colab'], default='local')
     p.set_defaults(func=cmd_status)
 
     p = sub.add_parser('storage', help='storage safety checks')
     ssub = p.add_subparsers(dest='storage_command', required=True)
-    ps = ssub.add_parser('self-test')
+    ps = ssub.add_parser('self-test', parents=[repo_parent])
     ps.set_defaults(func=cmd_storage_selftest)
 
     p = sub.add_parser('data', help='dataset integrity and splits (Stage 2)')
     dsub = p.add_subparsers(dest='data_command', required=True)
-    pd = dsub.add_parser('download')
+    pd = dsub.add_parser('download', parents=[repo_parent])
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_data_download)
-    pd = dsub.add_parser('verify')
+    pd = dsub.add_parser('verify', parents=[repo_parent])
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_data_verify)
-    pd = dsub.add_parser('create-validation-split')
+    pd = dsub.add_parser('create-validation-split', parents=[repo_parent])
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_create_validation_split)
-    pd = dsub.add_parser('create-subsets')
+    pd = dsub.add_parser('create-subsets', parents=[repo_parent])
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_create_subsets)
-    pd = dsub.add_parser('verify-subsets')
+    pd = dsub.add_parser('verify-subsets', parents=[repo_parent])
     pd.add_argument('--profile', choices=['local', 'colab'], default='local')
     pd.set_defaults(func=cmd_verify_subsets)
 
-    p = sub.add_parser('pilot', help='frozen-CLIP pilot (Stage 3)')
+    p = sub.add_parser('pilot', parents=[repo_parent], help='frozen-CLIP pilot (Stage 3)')
     p.add_argument('--profile', choices=['local', 'colab'], default='local')
     p.add_argument('--dry-run', action='store_true',
                    help='validate manifests and print the pilot plan without GPU/torch')
@@ -101,7 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
         ('test', 'sealed test evaluation (Stage 9)'),
         ('analysis', 'statistics and reporting (Stage 9)'),
     ]:
-        p = sub.add_parser(name, help=help_text)
+        p = sub.add_parser(name, parents=[repo_parent], help=help_text)
         p.set_defaults(func=_cmd_not_implemented)
     return parser
 

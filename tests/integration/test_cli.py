@@ -109,6 +109,13 @@ def test_pilot_without_torch_fails_cleanly(capsys, repo):
     assert "PILOT ERROR" in capsys.readouterr().err
 
 
+def test_repo_root_accepted_after_subcommand(capsys, repo):
+    assert main(["env", "verify", "--profile", "local", "--repo-root", repo]) == 0
+    assert json.loads(capsys.readouterr().out)["config_valid"] is True
+    assert main(["status", "--profile", "local", "--repo-root", repo]) == 0
+    assert json.loads(capsys.readouterr().out)["counts"]["total"] == 174
+
+
 def test_invalid_config_reports_error(capsys, tmp_path, repo):
     import shutil
     temp_repo = tmp_path / "repo"
