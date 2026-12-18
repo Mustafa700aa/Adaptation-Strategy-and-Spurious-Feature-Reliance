@@ -36,6 +36,14 @@ def test_notebook_is_thin_and_has_required_steps():
         "wb-adapt storage self-test",       # storage safety check
         "colab-requirements.txt",           # pinned dependency install
         "rev-parse",                        # commit recording
+        "wb-adapt pilot",
+        "wb-adapt tune",
+        "wb-adapt core",
+        "wb-adapt diagnostics",
+        "wb-adapt sensitivity",
+        "wb-adapt release",
+        "wb-adapt test",
+        "wb-adapt analysis",
     ]:
         assert required in text, f"notebook missing: {required}"
     # Stage execution is manual: no automatic full-workload launch.

@@ -13,6 +13,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import jsonschema
+
+from ..schemas import validate_release_record
 from .atomic import sha256_file
 from .sealed_test import (
     AccessAudit,
@@ -62,6 +65,12 @@ class ReleaseGate:
                 "freeze record requires ledger_complete=true "
                 "(136 encoder runs and 38 LP fits verified)"
             )
+        try:
+            validate_release_record(record)
+        except jsonschema.ValidationError as exc:
+            raise SealedTestAccessError(
+                f"invalid protocol-freeze record schema: {exc.message}"
+            ) from exc
         return TestAccessCapability(
             freeze_tag=str(record["freeze_tag"]),
             freeze_commit=str(record["freeze_commit"]),
@@ -81,8 +90,17 @@ class FrozenTestEvaluation:
         self.capability = capability
         self.audit = audit
 
-    def load_test_split(self) -> Any:
+    def load_test_split(
+        self,
+        parquet_path: str | Path,
+        expected_sha256: str,
+    ) -> list[dict[str, Any]]:
+        """Verify SHA-256, audit authorized access, and load the test split."""
+        from ..data import dataset
+
+        path = Path(parquet_path)
+        dataset.verify_parquet_sha256(path, expected_sha256)
         self.audit.record_authorized_test_access(
             operation="load_test_split", capability=self.capability
         )
-        raise NotImplementedError("test-set loading is implemented in Stage 9")
+        return dataset.load_rows(path, "test")

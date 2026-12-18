@@ -1,37 +1,28 @@
 # wb-adapt command-line interface (argparse assembly and dispatch).
-# Stage 1: env verify, config validate/materialize, status, storage self-test.
-# Stage 2: data verify / create-validation-split / create-subsets /
-# verify-subsets. Later-stage commands are registered but refuse to run
-# until their implementation stage, keeping the interface stable.
+# Stages 1-9: env verify, config, status, storage, data, pilot, training,
+# tune, core, diagnostics, sensitivity, release, test, analysis.
 
 from __future__ import annotations
 
 import argparse
 import sys
 
-from . import STAGE
 from .cli_commands import (cmd_config_materialize, cmd_config_validate,
                            cmd_env_verify, cmd_status)
 from .cli_data import (cmd_create_subsets, cmd_create_validation_split,
                        cmd_data_download, cmd_data_verify, cmd_verify_subsets)
+from .cli_diagnostics import cmd_diagnostics
+from .cli_grid import cmd_core, cmd_sensitivity
 from .cli_pilot import cmd_pilot
 from .cli_selftest import cmd_storage_selftest
+from .cli_stage9 import cmd_analysis, cmd_release, cmd_test
 from .cli_training import cmd_training_dry_run, cmd_training_selftest
 from .cli_tune import cmd_tune
 from .config import ConfigError
 
-STAGE_OF_COMMAND = {
-    'core': 6,
-    'diagnostics': 7, 'sensitivity': 8, 'release': 9, 'test': 9,
-    'analysis': 9,
-}
+STAGE_OF_COMMAND: dict[str, int] = {}
 
-
-def _cmd_not_implemented(args) -> int:
-    stage = STAGE_OF_COMMAND[args.command]
-    print(f'wb-adapt {args.command} is implemented in Stage {stage} '
-          f'(current stage: {STAGE}). Refusing to run.', file=sys.stderr)
-    return 2
+ALL_ARMS = ['lp', 'lora_4', 'lora_16', 'lora_64', 'full_ft']
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -111,25 +102,57 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--profile', choices=['local', 'colab'], default='local')
     p.add_argument('--dry-run', action='store_true',
                    help='inspect the 24-run tuning queue and statuses')
-    p.add_argument('--arms', nargs='+',
-                   choices=['lp', 'lora_4', 'lora_16', 'lora_64', 'full_ft'],
-                   default=None, help='optional subset of arms to tune')
+    p.add_argument('--arms', nargs='+', choices=ALL_ARMS, default=None,
+                   help='optional subset of arms to tune')
     p.add_argument('--limit', type=int, default=None,
                    help='maximum number of pending runs to execute in this call')
     p.add_argument('--gradient-checkpointing', action='store_true',
                    help='enable gradient checkpointing for full_ft if needed')
     p.set_defaults(func=cmd_tune)
 
-    for name, help_text in [
-        ('core', 'core experimental grid (Stage 6)'),
-        ('diagnostics', 'DFR/s-DFR diagnostics (Stage 7)'),
-        ('sensitivity', 'class-weighted sensitivity (Stage 8)'),
-        ('release', 'protocol freeze (Stage 9)'),
-        ('test', 'sealed test evaluation (Stage 9)'),
-        ('analysis', 'statistics and reporting (Stage 9)'),
-    ]:
-        p = sub.add_parser(name, parents=[repo_parent], help=help_text)
-        p.set_defaults(func=_cmd_not_implemented)
+    p = sub.add_parser('core', parents=[repo_parent], help='core experimental grid (Stage 6)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true', help='inspect the 100-run core queue')
+    p.add_argument('--levels', nargs='+', type=int, choices=[100, 25, 10, 5], default=None)
+    p.add_argument('--arms', nargs='+', choices=ALL_ARMS, default=None)
+    p.add_argument('--replicates', nargs='+', type=int, choices=[1, 2, 3, 4, 5], default=None)
+    p.add_argument('--limit', type=int, default=None)
+    p.add_argument('--gradient-checkpointing', action='store_true')
+    p.set_defaults(func=cmd_core)
+
+    p = sub.add_parser('diagnostics', parents=[repo_parent], help='DFR/s-DFR diagnostics (Stage 7)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true')
+    p.add_argument('--blocks', nargs='+', choices=['core', 'sensitivity'], default=None)
+    p.add_argument('--arms', nargs='+', choices=['lora_4', 'lora_16', 'lora_64', 'full_ft'], default=None)
+    p.add_argument('--limit', type=int, default=None)
+    p.set_defaults(func=cmd_diagnostics)
+
+    p = sub.add_parser('sensitivity', parents=[repo_parent], help='class-weighted sensitivity (Stage 8)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true', help='inspect the 50-run sensitivity queue')
+    p.add_argument('--levels', nargs='+', type=int, choices=[100, 5], default=None)
+    p.add_argument('--arms', nargs='+', choices=ALL_ARMS, default=None)
+    p.add_argument('--replicates', nargs='+', type=int, choices=[1, 2, 3, 4, 5], default=None)
+    p.add_argument('--limit', type=int, default=None)
+    p.add_argument('--gradient-checkpointing', action='store_true')
+    p.set_defaults(func=cmd_sensitivity)
+
+    p = sub.add_parser('release', parents=[repo_parent], help='protocol freeze (Stage 9)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--tag', default='protocol-freeze-v1')
+    p.set_defaults(func=cmd_release)
+
+    p = sub.add_parser('test', parents=[repo_parent], help='sealed test evaluation (Stage 9)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--dry-run', action='store_true')
+    p.add_argument('--batch-size', type=int, default=64)
+    p.set_defaults(func=cmd_test)
+
+    p = sub.add_parser('analysis', parents=[repo_parent], help='statistics and reporting (Stage 9)')
+    p.add_argument('--profile', choices=['local', 'colab'], default='local')
+    p.add_argument('--resamples', type=int, default=None)
+    p.set_defaults(func=cmd_analysis)
     return parser
 
 

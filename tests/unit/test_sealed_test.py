@@ -122,12 +122,22 @@ def test_frozen_evaluation_requires_real_capability(tmp_path, audit):
 
 
 def test_frozen_evaluation_authorizes_only_after_gate(tmp_path, audit):
+    import io
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from PIL import Image
+    from wb_adapt.storage.atomic import sha256_file
+
     path = valid_record(tmp_path)
     capability = ReleaseGate.verify_and_issue(path, audit)
     frozen = FrozenTestEvaluation(capability, audit)
-    # Stage 9 loading is not implemented; the authorization is recorded.
-    with pytest.raises(NotImplementedError):
-        frozen.load_test_split()
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), color=(10, 20, 30)).save(buf, format="PNG")
+    pq_path = tmp_path / "test-00000-of-00001.parquet"
+    pq.write_table(pa.table({"image": [buf.getvalue()], "label": [1], "place": [0]}), pq_path)
+    rows = frozen.load_test_split(pq_path, sha256_file(pq_path))
+    assert len(rows) == 1 and rows[0]["group"] == "1,0"
     events = read_events(audit)
     authorized = [e for e in events if e["event"] == "authorized_test_access"]
     assert len(authorized) == 1

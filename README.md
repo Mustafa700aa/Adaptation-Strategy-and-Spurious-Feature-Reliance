@@ -81,6 +81,15 @@ wb-adapt pilot --profile colab
 wb-adapt training self-test --profile colab
 wb-adapt tune --dry-run --profile colab
 wb-adapt tune --profile colab
+wb-adapt core --dry-run --profile colab
+wb-adapt core --profile colab
+wb-adapt diagnostics --dry-run --profile colab
+wb-adapt diagnostics --profile colab
+wb-adapt sensitivity --dry-run --profile colab
+wb-adapt sensitivity --profile colab
+wb-adapt release --profile colab
+wb-adapt test --profile colab
+wb-adapt analysis --profile colab
 ```
 
 Stage-specific commands (`data`, `pilot`, `tune`, `core`, `diagnostics`,
@@ -126,8 +135,8 @@ marker. Drive FUSE atomicity is never assumed.
 | 2 | Dataset integrity, validation split, nested subsets | Complete |
 | 3 | Frozen-CLIP pilot, DFR/s-DFR, ceiling-risk rule | Complete (Colab T4 pilot verified; ceiling rule not triggered at 88.41% DFR-WGA) |
 | 4 | Training engine, checkpoints, resume validation | Complete (Colab T4 resume equivalence verified) |
-| 5 | Learning-rate tuning and freeze | Ready for Colab tuning (`wb-adapt tune`) |
-| 6 | Core grid (80 runs + 20 LP fits) | Not started |
-| 7 | DFR/s-DFR diagnostics, drift | Not started |
-| 8 | Class-weighted sensitivity (40 + 10) | Not started |
-| 9 | Protocol freeze, test evaluation, analysis, reporting | Not started |
+| 5 | Learning-rate tuning and freeze | Implemented; Colab execution in progress |
+| 6 | Core grid (80 runs + 20 LP fits) | Implemented (`wb-adapt core`) |
+| 7 | DFR/s-DFR diagnostics, drift | Implemented (`wb-adapt diagnostics`) |
+| 8 | Class-weighted sensitivity (40 + 10) | Implemented (`wb-adapt sensitivity`) |
+| 9 | Protocol freeze, test evaluation, analysis, reporting | Implemented (`release`, `test`, `analysis`) |

@@ -83,17 +83,6 @@ def test_storage_selftest_passes(capsys, repo):
     assert report["storage_selftest"]["test_access_denied"] is True
 
 
-@pytest.mark.parametrize("command,stage", [
-    ("core", 6),
-    ("diagnostics", 7), ("sensitivity", 8), ("release", 9), ("test", 9),
-    ("analysis", 9),
-])
-def test_stage_commands_refuse_until_their_stage(capsys, repo, command, stage):
-    rc = main(["--repo-root", repo, command])
-    assert rc == 2
-    assert f"Stage {stage}" in capsys.readouterr().err
-
-
 def test_tune_dry_run_exits_zero(capsys, repo):
     rc = main(["tune", "--profile", "local", "--dry-run", "--repo-root", repo])
     assert rc == 0
@@ -101,6 +90,29 @@ def test_tune_dry_run_exits_zero(capsys, repo):
     assert plan["stage"] == 5
     assert plan["total_tuning_runs"] == 24
     assert plan["test_data_in_tuning"] == "never"
+
+
+def test_core_and_sensitivity_dry_runs_exit_zero(capsys, repo):
+    assert main(["core", "--profile", "local", "--dry-run", "--repo-root", repo]) == 0
+    core_plan = json.loads(capsys.readouterr().out)
+    assert core_plan["stage"] == 6 and core_plan["total_runs"] == 100
+
+    assert main(["sensitivity", "--profile", "local", "--dry-run", "--repo-root", repo]) == 0
+    sens_plan = json.loads(capsys.readouterr().out)
+    assert sens_plan["stage"] == 8 and sens_plan["total_runs"] == 50
+
+
+def test_diagnostics_and_test_dry_runs_and_release_gate(capsys, repo):
+    assert main(["diagnostics", "--profile", "local", "--dry-run", "--repo-root", repo]) == 0
+    diag = json.loads(capsys.readouterr().out)
+    assert diag["stage"] == 7 and diag["total_encoder_runs_targeted"] == 120
+
+    assert main(["test", "--profile", "local", "--dry-run", "--repo-root", repo]) == 0
+    tplan = json.loads(capsys.readouterr().out)
+    assert tplan["stage"] == 9 and tplan["release_gate_satisfied"] is False
+
+    assert main(["release", "--profile", "local", "--repo-root", repo]) == 1
+    assert "RELEASE ERROR" in capsys.readouterr().err
 
 
 def test_training_selftest_exits_zero(capsys, repo):
